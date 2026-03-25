@@ -82,7 +82,7 @@ const Photogrammetry = () => {
         }
       >
         <div className="container-custom relative z-10 py-32">
-          <div className="max-w-3xl">
+          <div className="max-w-3xl 4xl:max-w-4xl">
             <div className="inline-flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-medium mb-6"><Map className="w-4 h-4" />Survey-Grade Accuracy</div>
             <h1 className="text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">Photogrammetry & 2D/3D Mapping</h1>
             <p className="text-xl text-white/90 mb-8 leading-relaxed max-w-2xl">Transform aerial imagery into accurate, actionable maps and 3D models for surveying, construction, and analysis with centimeter-level precision.</p>

@@ -89,7 +89,7 @@ const LocationPage = ({ city, region, description, highlights, heroImage, galler
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/60 to-black/30" />
         <div className="container mx-auto px-4 relative z-10 py-20">
-          <div className="max-w-3xl">
+          <div className="max-w-3xl 4xl:max-w-4xl">
             <div className="flex items-center gap-2 mb-4">
               <Badge className="bg-primary/90 text-white border-primary">
                 <MapPin className="w-3.5 h-3.5 mr-1" />{region}

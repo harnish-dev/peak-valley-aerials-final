@@ -101,7 +101,7 @@ const Projects = () => {
           <img src={aerialHero} alt="Aerial drone photography portfolio" className="absolute inset-0 w-full h-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/60 to-black/40" />
           <div className="container mx-auto px-4 relative z-10 py-20">
-            <div className="max-w-3xl 3xl:max-w-4xl">
+            <div className="max-w-3xl 3xl:max-w-4xl 4xl:max-w-5xl">
               <Badge className="mb-6 bg-primary/90 text-white border-primary">Our Portfolio</Badge>
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">
                 Aerial Photography & Drone Services Across Texas

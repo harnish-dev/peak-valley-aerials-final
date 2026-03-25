@@ -15,12 +15,16 @@ export default {
 			padding: '2rem',
 			screens: {
 				'2xl': '1400px',
-				'3xl': '1800px'
+				'3xl': '1800px',
+				'4xl': '2200px',
+				'5xl': '2800px'
 			}
 		},
 		extend: {
 			screens: {
 				'3xl': '1920px',
+				'4xl': '2560px',
+				'5xl': '3200px',
 			},
 			fontFamily: {
 				'apple': ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', 'system-ui', 'sans-serif'],

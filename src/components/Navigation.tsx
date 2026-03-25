@@ -67,7 +67,7 @@ const Navigation = ({ transparent = false }: NavigationProps) => {
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 px-4 lg:px-8 pt-4">
       <div 
-        className={`max-w-7xl mx-auto rounded-full transition-all duration-300 ${
+        className={`max-w-7xl 3xl:max-w-[1800px] 4xl:max-w-[2200px] 5xl:max-w-[2800px] mx-auto rounded-full transition-all duration-300 ${
           scrolled 
             ? 'bg-white/95 backdrop-blur-md shadow-lg' 
             : transparent 
@@ -75,10 +75,10 @@ const Navigation = ({ transparent = false }: NavigationProps) => {
               : 'bg-white/90 backdrop-blur-sm shadow-md'
         }`}
       >
-        <div className="flex items-center justify-between h-14 lg:h-16 px-4 lg:px-8">
+        <div className="flex items-center justify-between h-14 lg:h-16 3xl:h-20 px-4 lg:px-8 3xl:px-12">
           {/* Logo */}
           <Link to="/" className="flex items-center" onClick={(e) => handleLogoClick(e, location, navigate)}>
-            <img src={pvaLogo} alt="Peak Valley Aerials" className="h-10 lg:h-12 w-auto" />
+            <img src={pvaLogo} alt="Peak Valley Aerials" className="h-10 lg:h-12 3xl:h-14 4xl:h-16 w-auto" />
           </Link>
 
           {/* Desktop Navigation */}
@@ -216,7 +216,7 @@ const Navigation = ({ transparent = false }: NavigationProps) => {
 
       {/* Mobile Navigation */}
       {isOpen && (
-        <div className="lg:hidden mt-2 mx-auto max-w-7xl bg-white rounded-2xl shadow-lg border border-border overflow-hidden animate-fade-in">
+        <div className="lg:hidden mt-2 mx-auto max-w-7xl 3xl:max-w-[1800px] bg-white rounded-2xl shadow-lg border border-border overflow-hidden animate-fade-in">
           <div className="p-4 space-y-1">
             <Link
               to="/"

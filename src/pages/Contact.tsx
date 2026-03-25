@@ -197,7 +197,7 @@ const Contact = () => {
         }
       >
         <div className="relative z-10 container-custom py-32">
-          <div className="max-w-3xl">
+          <div className="max-w-3xl 4xl:max-w-4xl">
             <div className="inline-flex items-center gap-2 bg-primary px-4 py-2 rounded-full mb-6">
               <MessageSquare className="w-4 h-4 text-primary-foreground" />
               <span className="text-sm font-medium text-primary-foreground">Get Your Free Quote Today</span>

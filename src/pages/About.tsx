@@ -84,7 +84,7 @@ const About = () => {
         }
       >
         <div className="relative z-10 container mx-auto px-4 py-32">
-          <div className="max-w-3xl">
+          <div className="max-w-3xl 4xl:max-w-4xl">
             <Badge className="mb-6 bg-primary/90 text-primary-foreground animate-fade-in">About Peak Valley Aerials</Badge>
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6 animate-fade-in" style={{ animationDelay: '0.1s' }}>
               {pageData?.hero_heading || "Houston's Premier Drone & Aerial Data Company"}

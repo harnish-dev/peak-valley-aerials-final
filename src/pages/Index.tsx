@@ -187,7 +187,7 @@ const Index = () => {
           />
           <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/50 to-transparent z-10" />
           <div className="relative z-20 container mx-auto px-4 pt-24 pb-16">
-            <div className="max-w-2xl 3xl:max-w-3xl space-y-8">
+            <div className="max-w-2xl 3xl:max-w-3xl 4xl:max-w-4xl space-y-8">
               <Badge className="bg-primary text-white border-primary px-4 py-2">
                 FAA Part 107 Certified • Certificate in GIS • Fully Insured
               </Badge>
@@ -286,7 +286,7 @@ const Index = () => {
           </div>
           
           {/* Second row - 2 cards centered */}
-          <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+          <div className="grid md:grid-cols-2 gap-6 max-w-4xl 3xl:max-w-5xl 4xl:max-w-6xl mx-auto">
             {processSteps.slice(3, 5).map((step, index) => (
               <div key={index} className="relative bg-muted/50 rounded-2xl p-6 overflow-hidden group hover:shadow-lg transition-all duration-300">
                 <span className="absolute top-2 right-4 text-[120px] font-bold text-muted-foreground/10 leading-none pointer-events-none select-none">
@@ -465,7 +465,7 @@ const Index = () => {
               </Accordion>
             </div>
 
-            <div className="rounded-2xl overflow-hidden max-h-[500px]">
+            <div className="rounded-2xl overflow-hidden max-h-[500px] 3xl:max-h-[700px] 4xl:max-h-[900px]">
               <img src={faqVertical} alt="Drone photography at golden hour" className="w-full h-full object-cover rounded-2xl" loading="lazy" />
             </div>
           </div>
@@ -488,7 +488,7 @@ const Index = () => {
       </section>
 
       {/* Map Section */}
-      <section className="h-[500px] relative group">
+      <section className="h-[500px] 3xl:h-[700px] 4xl:h-[900px] relative group">
         <iframe
           src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1770642.8678058137!2d-96.59042227644869!3d29.913642996722547!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x67dc40d669ec3e85%3A0x58122a5f09808407!2sPeak%20Valley%20Aerials!5e0!3m2!1sen!2sin!4v1770705309477!5m2!1sen!2sin"
           width="100%"
