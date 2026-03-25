@@ -27,7 +27,7 @@ import processProcessing from '@/assets/process-processing.jpg';
 import processDelivery from '@/assets/process-delivery.jpg';
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import heroBg from '@/assets/hero-drone-bg.png';
+import heroBg from '@/assets/hero-drone-bg.jpg';
 import processConsultation from '@/assets/process-consultation.jpg';
 import benefitConstruction from '@/assets/benefit-construction-progress.jpg';
 import benefitRealestate from '@/assets/benefit-realestate-marketing.jpg';
