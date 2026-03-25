@@ -139,10 +139,25 @@ const ClientPortalLogin = () => {
   };
 
   const handleSignOut = async () => {
+    // Clear all portal caches for this user
+    try {
+      const keys = Object.keys(localStorage);
+      keys.forEach((key) => {
+        if (key.startsWith('portal-access-')) {
+          localStorage.removeItem(key);
+          sessionStorage.removeItem(key);
+        }
+      });
+    } catch {
+      // ignore storage errors
+    }
     await supabase.auth.signOut();
     setState('sign-in');
     setUserEmail(null);
     setProjects([]);
+    setMagicLinkEmail('');
+    setMagicLinkSent(false);
+    setMagicLinkError(null);
   };
 
   // Loading state

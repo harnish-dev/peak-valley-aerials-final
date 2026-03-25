@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -45,13 +45,26 @@ function readPortalCache(slug: string): any | null {
 }
 
 function writePortalCache(slug: string, project: any) {
-  const payload = JSON.stringify({
-    project,
-    expiry: Date.now() + PORTAL_CACHE_MS,
-  });
-  // Write to both so cache persists across tabs and windows
-  localStorage.setItem(`portal-access-${slug}`, payload);
-  sessionStorage.setItem(`portal-access-${slug}`, payload);
+  try {
+    const payload = JSON.stringify({
+      project,
+      expiry: Date.now() + PORTAL_CACHE_MS,
+    });
+    // Write to both so cache persists across tabs and windows
+    localStorage.setItem(`portal-access-${slug}`, payload);
+    sessionStorage.setItem(`portal-access-${slug}`, payload);
+  } catch {
+    // ignore storage errors (e.g., quota exceeded, private browsing)
+  }
+}
+
+function clearPortalCache(slug: string) {
+  try {
+    localStorage.removeItem(`portal-access-${slug}`);
+    sessionStorage.removeItem(`portal-access-${slug}`);
+  } catch {
+    // ignore storage errors
+  }
 }
 
 const ClientPortal = () => {
@@ -66,64 +79,74 @@ const ClientPortal = () => {
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [magicLinkLoading, setMagicLinkLoading] = useState(false);
   const [magicLinkError, setMagicLinkError] = useState<string | null>(null);
+  const checkInFlight = useRef<Promise<void> | null>(null);
 
   const checkAccessAndFetch = useCallback(async (skipCache = false) => {
-    // Check cache BEFORE showing loading state to prevent UI flash on tab return
-    if (!skipCache) {
-      const cached = readPortalCache(slug);
-      if (cached) {
-        setProjectData(cached);
-        setState('authorized');
-        // Silently re-validate in background
-        supabase.auth.getSession().then(({ data: { session } }) => {
-          if (session) {
-            setUserEmail(session.user.email || null);
-          } else {
-            localStorage.removeItem(`portal-access-${slug}`);
-            sessionStorage.removeItem(`portal-access-${slug}`);
-            setState('sign-in');
-          }
-        }).catch(() => {
-          // Network error while authorized — keep showing cached content
+    // Deduplicate concurrent calls
+    if (checkInFlight.current) return checkInFlight.current;
+
+    const doCheck = async () => {
+      // Check cache BEFORE showing loading state to prevent UI flash on tab return
+      if (!skipCache) {
+        const cached = readPortalCache(slug);
+        if (cached) {
+          setProjectData(cached);
+          setState('authorized');
+          // Silently re-validate in background
+          supabase.auth.getSession().then(({ data: { session } }) => {
+            if (session) {
+              setUserEmail(session.user.email || null);
+            } else {
+              clearPortalCache(slug);
+              setState('sign-in');
+            }
+          }).catch(() => {
+            // Network error while authorized — keep showing cached content
+          });
+          return;
+        }
+      }
+
+      // Don't show loading UI if we already have authorized data (background re-validation)
+      setState((prev) => prev === 'authorized' ? prev : 'checking');
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          setState('sign-in');
+          return;
+        }
+
+        setUserEmail(session.user.email || null);
+
+        const { data, error } = await supabase.functions.invoke('check-portal-access', {
+          body: { slug },
+          headers: { Authorization: `Bearer ${session.access_token}` },
         });
-        return;
-      }
-    }
 
-    // Don't show loading UI if we already have authorized data (background re-validation)
-    setState((prev) => prev === 'authorized' ? prev : 'checking');
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        setState('sign-in');
-        return;
-      }
+        if (error || !data?.project) {
+          setState('denied');
+          return;
+        }
 
-      setUserEmail(session.user.email || null);
-
-      const { data, error } = await supabase.functions.invoke('check-portal-access', {
-        body: { slug },
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
-
-      if (error || !data?.project) {
-        setState('denied');
-        return;
-      }
-
-      writePortalCache(slug, data.project);
-      setProjectData(data.project);
-      setState('authorized');
-    } catch {
-      // On network error with existing project data, keep showing it
-      const cached = readPortalCache(slug);
-      if (cached) {
-        setProjectData(cached);
+        writePortalCache(slug, data.project);
+        setProjectData(data.project);
         setState('authorized');
-        return;
+      } catch {
+        // On network error with existing project data, keep showing it
+        const cached = readPortalCache(slug);
+        if (cached) {
+          setProjectData(cached);
+          setState('authorized');
+          return;
+        }
+        setState('error');
       }
-      setState('error');
-    }
+    };
+
+    const promise = doCheck();
+    checkInFlight.current = promise;
+    promise.finally(() => { checkInFlight.current = null; });
+    return promise;
   }, [slug]);
 
   useEffect(() => {
@@ -172,8 +195,7 @@ const ClientPortal = () => {
         if (event === 'SIGNED_IN' && session) {
           await checkAccessAndFetch();
         } else if (event === 'SIGNED_OUT') {
-          localStorage.removeItem(`portal-access-${slug}`);
-          sessionStorage.removeItem(`portal-access-${slug}`);
+          clearPortalCache(slug);
           setState('sign-in');
           setUserEmail(null);
           setProjectData(null);
@@ -240,8 +262,7 @@ const ClientPortal = () => {
   };
 
   const handleSignOut = async () => {
-    localStorage.removeItem(`portal-access-${slug}`);
-    sessionStorage.removeItem(`portal-access-${slug}`);
+    clearPortalCache(slug);
     await supabase.auth.signOut();
     window.location.href = '/client-portal';
   };
