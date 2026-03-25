@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { lovable } from '@/integrations/lovable';
 
 
 const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
@@ -192,9 +193,8 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
     setError(null);
 
     try {
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: `${window.location.origin}/admin/login` },
+      const { error: oauthError } = await lovable.auth.signInWithOAuth('google', {
+        redirect_uri: `${window.location.origin}/admin/login`,
       });
 
       if (oauthError) {
