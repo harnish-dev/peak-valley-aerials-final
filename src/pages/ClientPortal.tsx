@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Loader2, ShieldX, LogOut, Mail } from 'lucide-react';
+import { Loader2, ShieldX, LogOut, Mail, ArrowLeft } from 'lucide-react';
 import pvaLogo from '@/assets/pva-logo.png';
 
 import PortalHero from '@/components/portal/PortalHero';
@@ -269,7 +269,10 @@ const ClientPortal = () => {
   };
 
   const handleSignOut = async () => {
+    localStorage.removeItem(`portal-access-${slug}`);
+    sessionStorage.removeItem(`portal-access-${slug}`);
     await supabase.auth.signOut();
+    window.location.href = '/client-portal';
   };
 
   if (!slug) {
@@ -447,6 +450,24 @@ const ClientPortal = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Portal Header with navigation and sign-out */}
+      <header className="border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-20">
+        <div className="container mx-auto px-4 h-14 flex items-center justify-between">
+          <Link to="/client-portal" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="h-4 w-4" />
+            <img src={pvaLogo} alt="Peak Valley Aerials" className="h-8 w-auto" />
+            <span className="hidden sm:inline">All Projects</span>
+          </Link>
+          <div className="flex items-center gap-3">
+            {userEmail && <span className="text-sm text-muted-foreground hidden sm:block">{userEmail}</span>}
+            <Button variant="ghost" size="sm" onClick={handleSignOut}>
+              <LogOut className="h-4 w-4 mr-2" />
+              Sign out
+            </Button>
+          </div>
+        </div>
+      </header>
+
       <PortalHero
         title={p.name}
         projectType={p.project_type}

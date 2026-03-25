@@ -140,6 +140,9 @@ const ClientPortalLogin = () => {
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
+    setState('sign-in');
+    setUserEmail(null);
+    setProjects([]);
   };
 
   // Loading state
