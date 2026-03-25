@@ -164,69 +164,19 @@
   }
 }
 
-/* 3xl (1920px+) typography and layout scaling */
+/* 3xl+ (1920px+) scaling — only bump root font-size so all rem-based
+   Tailwind utilities (text, spacing, max-w, etc.) scale proportionally.
+   No element-level overrides needed; Tailwind classes handle sizing. */
 @media (min-width: 1920px) {
-  html {
-    font-size: 18px;
-  }
-  h1 {
-    font-size: 4.5rem !important;
-    line-height: 1.1 !important;
-  }
-  h2 {
-    font-size: 3.25rem !important;
-  }
-  h3 {
-    font-size: 2.25rem !important;
-  }
-  p, li, span, a {
-    font-size: 1.125rem;
-  }
+  html { font-size: 17px; }
 }
 
-/* 4xl (2560px+) - true 4K scaling */
 @media (min-width: 2560px) {
-  html {
-    font-size: 22px;
-  }
-  h1 {
-    font-size: 5.5rem !important;
-    line-height: 1.05 !important;
-  }
-  h2 {
-    font-size: 4rem !important;
-  }
-  h3 {
-    font-size: 3rem !important;
-  }
-  p, li, span, a {
-    font-size: 1.25rem;
-  }
-  .section-padding {
-    padding-top: 8rem;
-    padding-bottom: 8rem;
-  }
+  html { font-size: 20px; }
 }
 
-/* 5xl (3200px+ / ultra-wide) scaling */
 @media (min-width: 3200px) {
-  html {
-    font-size: 26px;
-  }
-  h1 {
-    font-size: 6.5rem !important;
-    line-height: 1.05 !important;
-  }
-  h2 {
-    font-size: 4.5rem !important;
-  }
-  h3 {
-    font-size: 3.5rem !important;
-  }
-  .section-padding {
-    padding-top: 10rem;
-    padding-bottom: 10rem;
-  }
+  html { font-size: 24px; }
 }
 
 @layer components {
