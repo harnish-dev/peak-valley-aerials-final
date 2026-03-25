@@ -199,8 +199,8 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
         },
       });
 
-      if (oauthError) {
-        setError(oauthError.message || 'Google sign-in failed.');
+      if (result.error) {
+        setError(result.error instanceof Error ? result.error.message : 'Google sign-in failed.');
         setIsLoading(false);
         return;
       }
