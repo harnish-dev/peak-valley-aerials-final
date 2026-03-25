@@ -27,6 +27,12 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isCheckingAdmin = useRef(false);
+  const isAuthorizedRef = useRef(false);
+
+  // Keep ref in sync with state so event handlers read current value
+  useEffect(() => {
+    isAuthorizedRef.current = isAuthorized;
+  }, [isAuthorized]);
 
   const clearAdminStorage = useCallback(() => {
     try {
@@ -114,6 +120,7 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [isAuthorized, resetInactivityTimer]);
 
+  // Auth listener — runs ONCE on mount, no re-subscription on state changes
   useEffect(() => {
     let fallbackFired = false;
 
@@ -164,13 +171,13 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
         } = await supabase.auth.getSession();
 
         if (!session) {
-          if (isAuthorized) {
+          if (isAuthorizedRef.current) {
             setIsAuthorized(false);
             setAdminEmail(null);
             setError('Your session has expired. Please sign in again.');
             clearAdminStorage();
           }
-        } else if (isAuthorized) {
+        } else if (isAuthorizedRef.current) {
           checkAdmin().catch(() => {});
         }
       } catch {
@@ -185,7 +192,8 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
       clearTimeout(fallback);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [checkAdmin, clearAdminStorage, isAuthorized]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const signIn = useCallback(async () => {
     setIsLoading(true);
