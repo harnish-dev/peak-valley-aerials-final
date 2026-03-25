@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { lovable } from '@/integrations/lovable';
+import { lovableCloudAuth } from '@/lib/lovableCloudAuth';
 
 
 const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
@@ -193,14 +193,24 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
     setError(null);
 
     try {
-      const { error: oauthError } = await lovable.auth.signInWithOAuth('google', {
+      const result = await lovableCloudAuth.signInWithOAuth('google', {
         redirect_uri: `${window.location.origin}/admin/login`,
       });
 
-      if (oauthError) {
-        setError(oauthError.message || 'Google sign-in failed.');
+      if (result.error) {
+        setError(result.error.message || 'Google sign-in failed.');
         setIsLoading(false);
         return;
+      }
+
+      if (!result.redirected && result.tokens) {
+        try {
+          await supabase.auth.setSession(result.tokens);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : 'Failed to set session.');
+          setIsLoading(false);
+          return;
+        }
       }
 
       setTimeout(() => setIsLoading(false), 15000);
