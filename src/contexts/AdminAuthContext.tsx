@@ -43,7 +43,7 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-  const checkAdmin = useCallback(async () => {
+  const checkAdmin = useCallback(async (retryCount = 0): Promise<void> => {
     if (isCheckingAdmin.current) return;
     isCheckingAdmin.current = true;
 
@@ -67,7 +67,13 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
 
       if (dbErr) {
         console.error('Admin whitelist check failed:', dbErr.message);
-        setError('Could not verify admin access. Please check your connection.');
+        // Retry once on transient errors
+        if (retryCount < 1) {
+          isCheckingAdmin.current = false;
+          await new Promise((r) => setTimeout(r, 1000));
+          return checkAdmin(retryCount + 1);
+        }
+        setError('Could not verify admin access. Please try again.');
         setIsAuthorized(false);
         return;
       }
@@ -84,6 +90,11 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
       }
     } catch (err) {
       console.error('Admin verification error:', err);
+      if (retryCount < 1) {
+        isCheckingAdmin.current = false;
+        await new Promise((r) => setTimeout(r, 1000));
+        return checkAdmin(retryCount + 1);
+      }
       setIsAuthorized(false);
       setError('Verification failed. Please check your connection and try again.');
     } finally {
@@ -143,8 +154,10 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
         if (session?.user) {
           setIsLoading(true);
+          setError(null); // Clear any previous error before checking
           await checkAdmin();
-        } else {
+        } else if (event === 'INITIAL_SESSION') {
+          // No session on initial load — just show sign-in form, no error
           setIsAuthorized(false);
           setAdminEmail(null);
         }
@@ -177,8 +190,6 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
             setError('Your session has expired. Please sign in again.');
             clearAdminStorage();
           }
-        } else if (isAuthorizedRef.current) {
-          checkAdmin().catch(() => {});
         }
       } catch {
         console.warn('[AdminAuth] Visibility check failed (likely offline)');
@@ -207,13 +218,13 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
         },
       });
 
+      // If signInWithOAuth returns (no redirect), it means there was an error
       if (oauthError) {
         setError(oauthError.message || 'Google sign-in failed.');
         setIsLoading(false);
-        return;
       }
-
-      setTimeout(() => setIsLoading(false), 15000);
+      // If no error but also no redirect, the browser should navigate away.
+      // Don't set isLoading=false here — the page will unmount during redirect.
     } catch (err) {
       console.error('Sign-in error:', err);
       setError('Google sign-in failed. Please try again.');
