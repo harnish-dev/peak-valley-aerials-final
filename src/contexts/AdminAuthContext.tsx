@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
 const INIT_FALLBACK_MS = 10000; // 10 seconds — generous for slow networks
+const ACTIVITY_DEBOUNCE_MS = 5000; // Debounce activity events
 const DASHBOARD_STATE_KEY = 'admin-dashboard-state';
 const DRAFT_KEY = 'admin-project-form-draft';
 
@@ -26,13 +27,24 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
   const [error, setError] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isCheckingAdmin = useRef(false);
+  const activityDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isAuthorizedRef = useRef(false);
+  const mountedRef = useRef(true);
+  const checkAdminPromise = useRef<Promise<void> | null>(null);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Keep ref in sync with state so event handlers read current value
   useEffect(() => {
     isAuthorizedRef.current = isAuthorized;
   }, [isAuthorized]);
+
+  // Track mount status to prevent setState on unmounted component
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const clearAdminStorage = useCallback(() => {
     try {
@@ -44,67 +56,101 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const checkAdmin = useCallback(async (retryCount = 0): Promise<void> => {
-    if (isCheckingAdmin.current) return;
-    isCheckingAdmin.current = true;
+    // Chain onto existing check to prevent concurrent DB queries
+    if (checkAdminPromise.current && retryCount === 0) {
+      return checkAdminPromise.current;
+    }
 
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+    const doCheck = async () => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
-      if (!session?.user?.email) {
-        setIsAuthorized(false);
-        setAdminEmail(null);
-        return;
-      }
+        if (!mountedRef.current) return;
 
-      const email = session.user.email.toLowerCase().trim();
-      const { data, error: dbErr } = await supabase
-        .from('admin_whitelist')
-        .select('email')
-        .eq('email', email)
-        .maybeSingle();
+        if (!session?.user?.email) {
+          setIsAuthorized(false);
+          setAdminEmail(null);
+          return;
+        }
 
-      if (dbErr) {
-        console.error('Admin whitelist check failed:', dbErr.message);
-        // Retry once on transient errors
+        const email = session.user.email.toLowerCase().trim();
+        const { data, error: dbErr } = await supabase
+          .from('admin_whitelist')
+          .select('email')
+          .eq('email', email)
+          .maybeSingle();
+
+        if (!mountedRef.current) return;
+
+        if (dbErr) {
+          console.error('Admin whitelist check failed:', dbErr.message);
+          if (retryCount < 1) {
+            await new Promise<void>((r) => {
+              retryTimer.current = setTimeout(() => {
+                retryTimer.current = null;
+                r();
+              }, 1000);
+            });
+            if (!mountedRef.current) return;
+            return checkAdmin(retryCount + 1);
+          }
+          setError('Could not verify admin access. Please try again.');
+          setIsAuthorized(false);
+          return;
+        }
+
+        if (data?.email) {
+          setIsAuthorized(true);
+          setAdminEmail(email);
+          setError(null);
+        } else {
+          setIsAuthorized(false);
+          setAdminEmail(null);
+          setError(`Access denied. ${email} is not an authorized admin.`);
+          await supabase.auth.signOut();
+        }
+      } catch (err) {
+        console.error('Admin verification error:', err);
+        if (!mountedRef.current) return;
         if (retryCount < 1) {
-          isCheckingAdmin.current = false;
-          await new Promise((r) => setTimeout(r, 1000));
+          await new Promise<void>((r) => {
+            retryTimer.current = setTimeout(() => {
+              retryTimer.current = null;
+              r();
+            }, 1000);
+          });
+          if (!mountedRef.current) return;
           return checkAdmin(retryCount + 1);
         }
-        setError('Could not verify admin access. Please try again.');
         setIsAuthorized(false);
-        return;
+        setError('Verification failed. Please check your connection and try again.');
+      } finally {
+        if (retryCount === 0) {
+          checkAdminPromise.current = null;
+        }
       }
+    };
 
-      if (data?.email) {
-        setIsAuthorized(true);
-        setAdminEmail(email);
-        setError(null);
-      } else {
-        setIsAuthorized(false);
-        setAdminEmail(null);
-        setError(`Access denied. ${email} is not an authorized admin.`);
-        await supabase.auth.signOut();
-      }
-    } catch (err) {
-      console.error('Admin verification error:', err);
-      if (retryCount < 1) {
-        isCheckingAdmin.current = false;
-        await new Promise((r) => setTimeout(r, 1000));
-        return checkAdmin(retryCount + 1);
-      }
-      setIsAuthorized(false);
-      setError('Verification failed. Please check your connection and try again.');
-    } finally {
-      isCheckingAdmin.current = false;
+    const promise = doCheck();
+    if (retryCount === 0) {
+      checkAdminPromise.current = promise;
+    }
+    return promise;
+  }, []);
+
+  const clearInactivityTimer = useCallback(() => {
+    if (inactivityTimer.current) {
+      clearTimeout(inactivityTimer.current);
+      inactivityTimer.current = null;
     }
   }, []);
 
   const resetInactivityTimer = useCallback(() => {
-    if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+    clearInactivityTimer();
     inactivityTimer.current = setTimeout(async () => {
+      if (!mountedRef.current) return;
       console.log('[AdminAuth] Inactivity timeout — signing out');
       setIsAuthorized(false);
       setAdminEmail(null);
@@ -112,24 +158,35 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
       clearAdminStorage();
       await supabase.auth.signOut();
     }, INACTIVITY_TIMEOUT_MS);
-  }, [clearAdminStorage]);
+  }, [clearAdminStorage, clearInactivityTimer]);
 
   useEffect(() => {
     if (!isAuthorized) {
-      if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+      clearInactivityTimer();
       return;
     }
 
     const events = ['mousedown', 'keydown', 'scroll', 'touchstart'] as const;
-    const handler = () => resetInactivityTimer();
+    // Debounce activity events to avoid excessive timer resets
+    const handler = () => {
+      if (activityDebounce.current) return;
+      activityDebounce.current = setTimeout(() => {
+        activityDebounce.current = null;
+      }, ACTIVITY_DEBOUNCE_MS);
+      resetInactivityTimer();
+    };
     events.forEach((eventName) => document.addEventListener(eventName, handler, { passive: true }));
     resetInactivityTimer();
 
     return () => {
       events.forEach((eventName) => document.removeEventListener(eventName, handler));
-      if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+      clearInactivityTimer();
+      if (activityDebounce.current) {
+        clearTimeout(activityDebounce.current);
+        activityDebounce.current = null;
+      }
     };
-  }, [isAuthorized, resetInactivityTimer]);
+  }, [isAuthorized, resetInactivityTimer, clearInactivityTimer]);
 
   // Auth listener — runs ONCE on mount, no re-subscription on state changes
   useEffect(() => {
@@ -156,14 +213,18 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
           setIsLoading(true);
           setError(null); // Clear any previous error before checking
           await checkAdmin();
+          // Only set loading/initialized AFTER checkAdmin completes
+          if (mountedRef.current) {
+            setIsLoading(false);
+            setIsInitialized(true);
+          }
         } else if (event === 'INITIAL_SESSION') {
           // No session on initial load — just show sign-in form, no error
           setIsAuthorized(false);
           setAdminEmail(null);
+          setIsLoading(false);
+          setIsInitialized(true);
         }
-
-        setIsLoading(false);
-        setIsInitialized(true);
       }
     });
 
@@ -182,6 +243,8 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
         const {
           data: { session },
         } = await supabase.auth.getSession();
+
+        if (!mountedRef.current) return;
 
         if (!session) {
           if (isAuthorizedRef.current) {
@@ -202,6 +265,10 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
       subscription.unsubscribe();
       clearTimeout(fallback);
       document.removeEventListener('visibilitychange', handleVisibility);
+      if (retryTimer.current) {
+        clearTimeout(retryTimer.current);
+        retryTimer.current = null;
+      }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -233,12 +300,13 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const signOut = useCallback(async () => {
+    clearInactivityTimer();
     setIsAuthorized(false);
     setAdminEmail(null);
     setError(null);
     clearAdminStorage();
     await supabase.auth.signOut();
-  }, [clearAdminStorage]);
+  }, [clearAdminStorage, clearInactivityTimer]);
 
   return (
     <AdminAuthContext.Provider value={{

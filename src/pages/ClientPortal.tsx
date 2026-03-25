@@ -179,45 +179,16 @@ const ClientPortal = () => {
           setProjectData(null);
         } else if (event === 'TOKEN_REFRESHED' && session) {
           // After tab switch, token refreshes — re-verify if stuck in loading
-          setState((prev) => {
-            if (prev === 'loading' || prev === 'checking') {
-              checkAccessAndFetch();
-            }
-            return prev;
-          });
+          checkAccessAndFetch();
         }
       }
     );
 
     // Re-check when tab becomes visible again (handles tab-switch stale state)
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && !isCancelled) {
-        setState((prev) => {
-          if (prev === 'loading' || prev === 'checking') {
-            // If we have cached data, show it immediately while re-validating
-            const cached = readPortalCache(slug);
-            if (cached) {
-              setProjectData(cached);
-              // Silently re-validate in background
-              checkAccessAndFetch().catch(() => {});
-              return 'authorized';
-            }
-            checkAccessAndFetch();
-          } else if (prev === 'authorized') {
-            // Already authorized — silently re-validate without any UI change
-            supabase.auth.getSession().then(({ data: { session } }) => {
-              if (!session) {
-                localStorage.removeItem(`portal-access-${slug}`);
-                sessionStorage.removeItem(`portal-access-${slug}`);
-                setState('sign-in');
-              }
-            }).catch(() => {
-              // Network error while already authorized — keep showing content
-            });
-          }
-          return prev;
-        });
-      }
+      if (document.visibilityState !== 'visible' || isCancelled) return;
+      // Silently re-validate session; checkAccessAndFetch handles cache internally
+      checkAccessAndFetch().catch(() => {});
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
