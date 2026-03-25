@@ -143,8 +143,8 @@ const Footer = () => {
         </div>
 
         {/* Large Brand Name */}
-        <div className="pt-12 md:pt-16 pb-4 -mx-4 lg:-mx-8 xl:-mx-16 overflow-hidden">
-          <h2 className="text-[12vw] sm:text-[10vw] md:text-[8.5vw] lg:text-[7.5vw] font-black tracking-tighter text-white text-center leading-[0.85] whitespace-nowrap">
+        <div className="pt-12 md:pt-16 pb-4">
+          <h2 className="text-[11vw] sm:text-[10vw] md:text-[8.5vw] lg:text-[7vw] font-black tracking-tighter text-white text-center leading-[0.85]">
             PEAK VALLEY AERIALS
           </h2>
         </div>
