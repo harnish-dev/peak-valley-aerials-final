@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { lovable } from '@/integrations/lovable';
+import { lovableCloudAuth } from '@/lib/lovableCloudAuth';
 
 
 const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
