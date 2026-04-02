@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 
-const DB_TIMEOUT_MS = 15000;
+const DB_TIMEOUT_MS = 30000; // 30s — generous for large config payloads
 
 function withDbTimeout<T>(thenable: PromiseLike<T>, label: string, ms: number = DB_TIMEOUT_MS): Promise<T> {
   const promise = Promise.resolve(thenable);
