@@ -18,7 +18,7 @@ import { DEFAULT_CONTACT, DEFAULT_NOTES } from '@/lib/projectDefaults';
 import SummaryFields from './SummaryFields';
 import ImageUploader from '@/components/admin/ImageUploader';
 
-const UPLOAD_TIMEOUT_MS = 60000; // 60s — more generous for large files on slow connections
+const UPLOAD_TIMEOUT_MS = 120000; // 120s per file — generous for large files on slow connections
 
 function withTimeout<T>(promise: Promise<T>, ms: number = UPLOAD_TIMEOUT_MS): Promise<T> {
   return Promise.race([
