@@ -334,9 +334,10 @@ export const useProjectStorage = ({ enabled = true }: { enabled?: boolean } = {}
       fetchProjects().catch(err => console.warn('[useProjectStorage] Post-update refetch failed:', err));
       return rowToConfig(row, updates.allowedEmails || existingProject.allowedEmails);
     } catch (err: any) {
-      console.error('Failed to update project:', err);
-      setError(`Failed to update project: ${err?.message || 'Unknown error'}`);
-      return null;
+      const msg = err?.message || 'Unknown error';
+      console.error('Failed to update project:', msg, err);
+      setError(`Failed to update project: ${msg}`);
+      throw err; // bubble up so caller gets real error
     }
   }, [projects, fetchProjects]);
 
