@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 
-const DB_TIMEOUT_MS = 15000;
+const DB_TIMEOUT_MS = 30000; // 30s — generous for large config payloads
 
 function withDbTimeout<T>(thenable: PromiseLike<T>, label: string, ms: number = DB_TIMEOUT_MS): Promise<T> {
   const promise = Promise.resolve(thenable);
@@ -270,7 +270,7 @@ export const useProjectStorage = ({ enabled = true }: { enabled?: boolean } = {}
       const msg = err?.message || 'Unknown error';
       console.error('Failed to create project:', msg, err);
       setError(`Failed to create project: ${msg}`);
-      return null;
+      throw err; // bubble up so caller gets real error
     }
   }, [fetchProjects]);
 
@@ -334,9 +334,10 @@ export const useProjectStorage = ({ enabled = true }: { enabled?: boolean } = {}
       fetchProjects().catch(err => console.warn('[useProjectStorage] Post-update refetch failed:', err));
       return rowToConfig(row, updates.allowedEmails || existingProject.allowedEmails);
     } catch (err: any) {
-      console.error('Failed to update project:', err);
-      setError(`Failed to update project: ${err?.message || 'Unknown error'}`);
-      return null;
+      const msg = err?.message || 'Unknown error';
+      console.error('Failed to update project:', msg, err);
+      setError(`Failed to update project: ${msg}`);
+      throw err; // bubble up so caller gets real error
     }
   }, [projects, fetchProjects]);
 

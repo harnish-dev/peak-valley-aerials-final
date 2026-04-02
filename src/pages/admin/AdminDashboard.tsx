@@ -66,48 +66,52 @@ const AdminDashboard = () => {
   const handleEditProject = (project: ProjectConfig) => { setEditingProject(project); setIsCreating(true); };
 
   const handleSaveProject = async (projectData: Omit<ProjectConfig, 'id' | 'createdAt' | 'updatedAt'>) => {
-    if (editingProject) {
-      const result = await updateProject(editingProject.id, projectData);
-      if (!result) {
-        toast({ title: 'Update failed', description: `Could not update the project. Check the console for details.`, variant: 'destructive' });
-        return;
+    try {
+      if (editingProject) {
+        const result = await updateProject(editingProject.id, projectData);
+        if (!result) {
+          toast({ title: 'Update failed', description: 'Update returned empty result. Please try again.', variant: 'destructive' });
+          return;
+        }
+        toast({
+          title: 'Project updated',
+          description: `${projectData.name} has been updated successfully.`,
+          action: projectData.allowedEmails?.length ? (
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openGmailCompose({
+              to: projectData.allowedEmails!,
+              projectName: projectData.name,
+              description: projectData.description,
+              portalUrl: `${window.location.origin}/client/${projectData.slug}`,
+            })}>
+              <Mail className="h-3.5 w-3.5" /> Email Client
+            </Button>
+          ) : undefined,
+        });
+      } else {
+        const result = await createProject(projectData);
+        if (!result) {
+          toast({ title: 'Create failed', description: 'Create returned empty result. Please try again.', variant: 'destructive' });
+          return;
+        }
+        toast({
+          title: 'Project created',
+          description: `${projectData.name} has been created successfully.`,
+          action: projectData.allowedEmails?.length ? (
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openGmailCompose({
+              to: projectData.allowedEmails!,
+              projectName: projectData.name,
+              description: projectData.description,
+              portalUrl: `${window.location.origin}/client/${projectData.slug}`,
+            })}>
+              <Mail className="h-3.5 w-3.5" /> Email Client
+            </Button>
+          ) : undefined,
+        });
       }
-      toast({
-        title: 'Project updated',
-        description: `${projectData.name} has been updated successfully.`,
-        action: projectData.allowedEmails?.length ? (
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openGmailCompose({
-            to: projectData.allowedEmails!,
-            projectName: projectData.name,
-            description: projectData.description,
-            portalUrl: `${window.location.origin}/client/${projectData.slug}`,
-          })}>
-            <Mail className="h-3.5 w-3.5" /> Email Client
-          </Button>
-        ) : undefined,
-      });
-    } else {
-      const result = await createProject(projectData);
-      if (!result) {
-        toast({ title: 'Create failed', description: `Could not create the project. Check the console for details.`, variant: 'destructive' });
-        return;
-      }
-      toast({
-        title: 'Project created',
-        description: `${projectData.name} has been created successfully.`,
-        action: projectData.allowedEmails?.length ? (
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openGmailCompose({
-            to: projectData.allowedEmails!,
-            projectName: projectData.name,
-            description: projectData.description,
-            portalUrl: `${window.location.origin}/client/${projectData.slug}`,
-          })}>
-            <Mail className="h-3.5 w-3.5" /> Email Client
-          </Button>
-        ) : undefined,
-      });
+      setIsCreating(false); setEditingProject(null); clearDashboardState();
+    } catch (err: any) {
+      toast({ title: 'Save failed', description: err?.message || 'Unknown error occurred. Please try again.', variant: 'destructive' });
     }
-    setIsCreating(false); setEditingProject(null); clearDashboardState();
   };
 
   const handleCancelEdit = () => { setIsCreating(false); setEditingProject(null); clearDashboardState(); };
