@@ -270,7 +270,7 @@ export const useProjectStorage = ({ enabled = true }: { enabled?: boolean } = {}
       const msg = err?.message || 'Unknown error';
       console.error('Failed to create project:', msg, err);
       setError(`Failed to create project: ${msg}`);
-      return null;
+      throw err; // bubble up so caller gets real error
     }
   }, [fetchProjects]);
 

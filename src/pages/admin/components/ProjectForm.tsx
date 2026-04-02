@@ -407,6 +407,14 @@ const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => {
     setSaving(true);
 
     try {
+      // Refresh session before save — long uploads can expire the JWT
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        toast.error('Session expired. Please sign in again and retry.');
+        setSaving(false);
+        return;
+      }
+      await supabase.auth.refreshSession();
       // Validate incomplete before/after pairs before save
       const incompletePairs = beforeAfterItems.filter(i => (i.beforeImage && !i.afterImage) || (!i.beforeImage && i.afterImage));
       if (incompletePairs.length > 0) {

@@ -7,7 +7,7 @@ import { Upload, X, Loader2, Ban } from 'lucide-react';
 import { toast } from 'sonner';
 
 const MAX_PROJECT_BYTES = 50 * 1024 * 1024; // 50 MB
-const UPLOAD_TIMEOUT_MS = 60000; // 60s — more generous for bulk uploads on slower connections
+const UPLOAD_TIMEOUT_MS = 120000; // 120s per file — generous for large files on slower connections
 const CATEGORY_OPTIONS = ['Aerial', 'Ground', 'Interior', 'Exterior', 'Progress', 'Detail', 'Other'];
 
 function withTimeout<T>(promise: Promise<T>, ms: number = UPLOAD_TIMEOUT_MS): Promise<T> {
