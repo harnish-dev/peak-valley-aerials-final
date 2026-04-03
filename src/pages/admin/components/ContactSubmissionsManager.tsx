@@ -13,6 +13,14 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
+const DB_TIMEOUT_MS = 30000;
+function withTimeout<T>(thenable: PromiseLike<T>, ms: number = 30000): Promise<T> {
+  const promise = Promise.resolve(thenable);
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`Operation timed out after ${ms / 1000}s`)), ms)),
+  ]);
+}
 interface ContactSubmission {
   id: string;
   full_name: string;
@@ -45,54 +53,70 @@ const ContactSubmissionsManager = () => {
   const [filterStatus, setFilterStatus] = useState<string>('all');
 
   const fetchItems = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('contact_submissions')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (error) {
-      toast({ title: 'Failed to load submissions', description: error.message, variant: 'destructive' });
-      return;
+    try {
+      const { data, error } = await withTimeout(supabase
+        .from('contact_submissions')
+        .select('*')
+        .order('created_at', { ascending: false }));
+      if (error) {
+        toast({ title: 'Failed to load submissions', description: error.message, variant: 'destructive' });
+        return;
+      }
+      if (data) setItems(data as unknown as ContactSubmission[]);
+    } catch (err: any) {
+      toast({ title: 'Load Error', description: err?.message || 'Connection timeout.', variant: 'destructive' });
     }
-    if (data) setItems(data as unknown as ContactSubmission[]);
   }, [toast]);
 
   useEffect(() => { fetchItems(); }, [fetchItems]);
 
   const updateStatus = async (id: string, status: string) => {
-    const { error } = await supabase.from('contact_submissions').update({ status }).eq('id', id);
-    if (error) {
-      toast({ title: 'Failed to update status', description: error.message, variant: 'destructive' });
-      return;
+    try {
+      const { error } = await withTimeout(supabase.from('contact_submissions').update({ status }).eq('id', id));
+      if (error) {
+        toast({ title: 'Failed to update status', description: error.message, variant: 'destructive' });
+        return;
+      }
+      toast({ title: `Status updated to ${status}` });
+      fetchItems();
+      if (viewing?.id === id) setViewing(prev => prev ? { ...prev, status } : null);
+    } catch (err: any) {
+      toast({ title: 'Timeout', description: err?.message || 'Connection failed', variant: 'destructive' });
     }
-    toast({ title: `Status updated to ${status}` });
-    fetchItems();
-    if (viewing?.id === id) setViewing(prev => prev ? { ...prev, status } : null);
   };
 
   const saveNotes = async () => {
     if (!viewing) return;
-    const { error } = await supabase.from('contact_submissions').update({ admin_notes: notes }).eq('id', viewing.id);
-    if (error) {
-      toast({ title: 'Failed to save notes', description: error.message, variant: 'destructive' });
-      return;
+    try {
+      const { error } = await withTimeout(supabase.from('contact_submissions').update({ admin_notes: notes }).eq('id', viewing.id));
+      if (error) {
+        toast({ title: 'Failed to save notes', description: error.message, variant: 'destructive' });
+        return;
+      }
+      toast({ title: 'Notes saved' });
+      setViewing(prev => prev ? { ...prev, admin_notes: notes } : null);
+      fetchItems();
+    } catch (err: any) {
+      toast({ title: 'Timeout', description: err?.message || 'Connection failed', variant: 'destructive' });
     }
-    toast({ title: 'Notes saved' });
-    setViewing(prev => prev ? { ...prev, admin_notes: notes } : null);
-    fetchItems();
   };
 
   const confirmDelete = async () => {
     if (!deleting) return;
-    const { error } = await supabase.from('contact_submissions').delete().eq('id', deleting.id);
-    if (error) {
-      toast({ title: 'Failed to delete', description: error.message, variant: 'destructive' });
+    try {
+      const { error } = await withTimeout(supabase.from('contact_submissions').delete().eq('id', deleting.id));
+      if (error) {
+        toast({ title: 'Failed to delete', description: error.message, variant: 'destructive' });
+        setDeleting(null);
+        return;
+      }
+      toast({ title: 'Submission deleted', variant: 'destructive' });
       setDeleting(null);
-      return;
+      if (viewing?.id === deleting.id) setViewing(null);
+      fetchItems();
+    } catch (err: any) {
+      toast({ title: 'Timeout', description: err?.message || 'Connection failed', variant: 'destructive' });
     }
-    toast({ title: 'Submission deleted', variant: 'destructive' });
-    setDeleting(null);
-    if (viewing?.id === deleting.id) setViewing(null);
-    fetchItems();
   };
 
   const openView = (item: ContactSubmission) => {

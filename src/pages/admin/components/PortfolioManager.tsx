@@ -18,6 +18,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import ImageUploader from '@/components/admin/ImageUploader';
 
+const UPLOAD_TIMEOUT_MS = 30000;
+function withTimeout<T>(thenable: PromiseLike<T>, ms: number = 30000): Promise<T> {
+  const promise = Promise.resolve(thenable);
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`Operation timed out after ${ms / 1000}s`)), ms)),
+  ]);
+}
 const CATEGORY_OPTIONS = [
   'Aerial Photography', 'Ground Photography', 'Photogrammetry', 'GIS & Mapping',
   'Construction Progress', 'Real Estate', 'Commercial', 'Residential',
@@ -71,12 +79,16 @@ const PortfolioManager = () => {
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
 
   const fetchItems = useCallback(async () => {
-    const { data, error } = await supabase.from('portfolio_projects').select('*').order('created_at', { ascending: false });
-    if (error) {
-      toast({ title: 'Failed to load portfolio projects', description: error.message, variant: 'destructive' });
-      return;
+    try {
+      const { data, error } = await withTimeout(supabase.from('portfolio_projects').select('*').order('created_at', { ascending: false }));
+      if (error) {
+        toast({ title: 'Failed to load portfolio projects', description: error.message, variant: 'destructive' });
+        return;
+      }
+      if (data) setItems(data as unknown as PortfolioProject[]);
+    } catch (err: any) {
+      toast({ title: 'Load Error', description: err?.message || 'Connection timeout. Please refresh.', variant: 'destructive' });
     }
-    if (data) setItems(data as unknown as PortfolioProject[]);
   }, [toast]);
 
   useEffect(() => { fetchItems(); }, [fetchItems]);
@@ -108,34 +120,36 @@ const PortfolioManager = () => {
       tags: (form.tags.length > 0 ? form.tags : []) as unknown as Json,
       images: (uploadedImages.length > 0 ? uploadedImages : []) as unknown as Json,
     };
-    if (editing) {
-      const { error } = await supabase.from('portfolio_projects').update(payload).eq('id', editing.id);
-      if (error) {
-        toast({ title: 'Failed to update project', description: error.message, variant: 'destructive' });
-        return;
+    try {
+      if (editing) {
+        const { error } = await withTimeout(supabase.from('portfolio_projects').update(payload).eq('id', editing.id));
+        if (error) { toast({ title: 'Update failed', description: error.message, variant: 'destructive' }); return; }
+        toast({ title: 'Portfolio project updated' });
+      } else {
+        const { error } = await withTimeout(supabase.from('portfolio_projects').insert(payload));
+        if (error) { toast({ title: 'Create failed', description: error.message, variant: 'destructive' }); return; }
+        toast({ title: 'Portfolio project created' });
       }
-      toast({ title: 'Portfolio project updated' });
-    } else {
-      const { error } = await supabase.from('portfolio_projects').insert(payload);
-      if (error) {
-        toast({ title: 'Failed to create project', description: error.message, variant: 'destructive' });
-        return;
-      }
-      toast({ title: 'Portfolio project created' });
+      setIsCreating(false); setEditing(null); fetchItems();
+    } catch (err: any) {
+      toast({ title: 'Unexpected error', description: err?.message || 'Please try again.', variant: 'destructive' });
     }
-    setIsCreating(false); setEditing(null); fetchItems();
   };
 
   const confirmDelete = async () => {
     if (!deleting) return;
-    const { error } = await supabase.from('portfolio_projects').delete().eq('id', deleting.id);
-    if (error) {
-      toast({ title: 'Failed to delete project', description: error.message, variant: 'destructive' });
-      setDeleting(null);
-      return;
+    try {
+      const { error } = await withTimeout(supabase.from('portfolio_projects').delete().eq('id', deleting.id));
+      if (error) {
+        toast({ title: 'Failed to delete project', description: error.message, variant: 'destructive' });
+        setDeleting(null);
+        return;
+      }
+      toast({ title: 'Deleted', variant: 'destructive' });
+      setDeleting(null); fetchItems();
+    } catch (err: any) {
+      toast({ title: 'Unexpected error', description: err?.message || 'Please try again.', variant: 'destructive' });
     }
-    toast({ title: 'Deleted', variant: 'destructive' });
-    setDeleting(null); fetchItems();
   };
 
   const toggleTag = (tag: string) => {
@@ -146,16 +160,21 @@ const PortfolioManager = () => {
   };
 
   const uploadCoverImage = async (file: File) => {
+    if (file.size > 5 * 1024 * 1024) { toast({ title: 'File too large', description: 'Limit is 5MB', variant: 'destructive' }); return; }
     const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
     const path = `covers/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-    const { error } = await supabase.storage.from('project-images').upload(path, file, { cacheControl: '3600', upsert: false });
-    if (error) {
-      toast({ title: 'Failed to upload cover image', description: error.message, variant: 'destructive' });
-      return;
+    try {
+      const { error } = await withTimeout(supabase.storage.from('project-images').upload(path, file, { cacheControl: '3600', upsert: false }));
+      if (error) {
+        toast({ title: 'Failed to upload cover image', description: error.message, variant: 'destructive' });
+        return;
+      }
+      const { data: urlData } = supabase.storage.from('project-images').getPublicUrl(path);
+      setForm(f => ({ ...f, cover_image: urlData.publicUrl }));
+      toast({ title: 'Cover image uploaded' });
+    } catch (err: any) {
+      toast({ title: 'Upload error', description: err?.message || 'Please check your connection and try again.', variant: 'destructive' });
     }
-    const { data: urlData } = supabase.storage.from('project-images').getPublicUrl(path);
-    setForm(f => ({ ...f, cover_image: urlData.publicUrl }));
-    toast({ title: 'Cover image uploaded' });
   };
 
   const coverInputRef = useRef<HTMLInputElement>(null);
@@ -249,7 +268,8 @@ const PortfolioManager = () => {
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={e => { if (e.target.files?.[0]) uploadCoverImage(e.target.files[0]); e.target.value = ''; }}
+              onChange={e => { if (e.target.files?.[0]) uploadCoverImage(e.target.files[0]); }}
+              onClick={e => { e.currentTarget.value = ''; }}
             />
           </div>
 

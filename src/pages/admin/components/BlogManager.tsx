@@ -18,6 +18,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import ImageUploader from '@/components/admin/ImageUploader';
 
+const UPLOAD_TIMEOUT_MS = 30000;
+function withTimeout<T>(thenable: PromiseLike<T>, ms: number = 30000): Promise<T> {
+  const promise = Promise.resolve(thenable);
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`Operation timed out after ${ms / 1000}s`)), ms)),
+  ]);
+}
 interface UploadedImage {
   url: string;
   name: string;
@@ -70,12 +78,16 @@ const BlogManager = () => {
   const [authorImages, setAuthorImages] = useState<UploadedImage[]>([]);
 
   const fetchItems = useCallback(async () => {
-    const { data, error } = await supabase.from('blog_posts').select('*').order('created_at', { ascending: false });
-    if (error) {
-      toast({ title: 'Failed to load posts', description: error.message, variant: 'destructive' });
-      return;
+    try {
+      const { data, error } = await withTimeout(supabase.from('blog_posts').select('*').order('created_at', { ascending: false }));
+      if (error) {
+        toast({ title: 'Failed to load posts', description: error.message, variant: 'destructive' });
+        return;
+      }
+      if (data) setItems(data as unknown as BlogPost[]);
+    } catch (err: any) {
+      toast({ title: 'Load Error', description: err?.message || 'Connection timeout. Please refresh.', variant: 'destructive' });
     }
-    if (data) setItems(data as unknown as BlogPost[]);
   }, [toast]);
 
   useEffect(() => { fetchItems(); }, [fetchItems]);
@@ -156,14 +168,14 @@ const BlogManager = () => {
         reading_time_minutes: readingTime,
       };
       if (editing) {
-        const { error } = await supabase.from('blog_posts').update(payload).eq('id', editing.id);
+        const { error } = await withTimeout(supabase.from('blog_posts').update(payload).eq('id', editing.id));
         if (error) {
           toast({ title: 'Failed to update post', description: error.message, variant: 'destructive' });
           return;
         }
         toast({ title: 'Blog post updated' });
       } else {
-        const { error } = await supabase.from('blog_posts').insert(payload);
+        const { error } = await withTimeout(supabase.from('blog_posts').insert(payload));
         if (error) {
           toast({ title: 'Failed to create post', description: error.message, variant: 'destructive' });
           return;
@@ -180,14 +192,18 @@ const BlogManager = () => {
 
   const confirmDelete = async () => {
     if (!deleting) return;
-    const { error } = await supabase.from('blog_posts').delete().eq('id', deleting.id);
-    if (error) {
-      toast({ title: 'Failed to delete post', description: error.message, variant: 'destructive' });
-      setDeleting(null);
-      return;
+    try {
+      const { error } = await withTimeout(supabase.from('blog_posts').delete().eq('id', deleting.id));
+      if (error) {
+        toast({ title: 'Failed to delete post', description: error.message, variant: 'destructive' });
+        setDeleting(null);
+        return;
+      }
+      toast({ title: 'Deleted', variant: 'destructive' });
+      setDeleting(null); fetchItems();
+    } catch (err: any) {
+      toast({ title: 'Unexpected error', description: err?.message || 'Please try again.', variant: 'destructive' });
     }
-    toast({ title: 'Deleted', variant: 'destructive' });
-    setDeleting(null); fetchItems();
   };
 
   if (isCreating) {
