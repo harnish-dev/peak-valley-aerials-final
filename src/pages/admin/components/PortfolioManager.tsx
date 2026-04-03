@@ -166,7 +166,8 @@ const PortfolioManager = () => {
     const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
     const path = `covers/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
     try {
-      const { error } = await withTimeout(supabase.storage.from('project-images').upload(path, file, { cacheControl: '3600', upsert: false }));
+      setUploadingCover(true);
+      const { error } = await supabase.storage.from('project-images').upload(path, file, { cacheControl: '3600', upsert: false });
       if (error) {
         toast({ title: 'Failed to upload cover image', description: error.message, variant: 'destructive' });
         return;
@@ -176,6 +177,8 @@ const PortfolioManager = () => {
       toast({ title: 'Cover image uploaded' });
     } catch (err: any) {
       toast({ title: 'Upload error', description: err?.message || 'Please check your connection and try again.', variant: 'destructive' });
+    } finally {
+      setUploadingCover(false);
     }
   };
 
@@ -258,11 +261,20 @@ const PortfolioManager = () => {
               </div>
             ) : (
               <div
-                onClick={() => coverInputRef.current?.click()}
-                className="border-2 border-dashed rounded-lg p-4 text-center cursor-pointer hover:border-primary/50 transition-colors w-48"
+                onClick={() => !uploadingCover && coverInputRef.current?.click()}
+                className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors w-48 ${uploadingCover ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-primary/50'}`}
               >
-                <Upload className="h-6 w-6 mx-auto mb-1 text-muted-foreground" />
-                <p className="text-xs text-muted-foreground">Click to upload</p>
+                {uploadingCover ? (
+                  <div className="flex flex-col items-center justify-center py-1">
+                    <Loader2 className="h-6 w-6 mx-auto mb-1 animate-spin text-primary" />
+                    <p className="text-xs text-muted-foreground">Uploading...</p>
+                  </div>
+                ) : (
+                  <>
+                    <Upload className="h-6 w-6 mx-auto mb-1 text-muted-foreground" />
+                    <p className="text-xs text-muted-foreground">Click to upload</p>
+                  </>
+                )}
               </div>
             )}
             <input

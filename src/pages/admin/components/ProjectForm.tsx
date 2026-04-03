@@ -318,51 +318,18 @@ const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => {
 
   // Upload helper for hero / before-after images — with retry on auth failure
   const uploadImage = async (file: File, pathPrefix: string): Promise<string | null> => {
-    // Verify session, refreshing if needed
-    let session;
-    try {
-      const { data } = await withTimeout(supabase.auth.getSession(), 10000);
-      session = data.session;
-    } catch {
-      toast.error('Session check timed out. Please try again.');
-      return null;
-    }
-    if (!session) {
-      toast.error('Not authenticated. Please sign in again.');
-      return null;
-    }
-    const uploadSlug = slug || (name ? generateSlug(name) : `temp-${Date.now()}`);
     const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const path = `${uploadSlug}/${pathPrefix}-${uniqueId}.${ext}`;
-    console.log(`[ProjectForm] Uploading ${pathPrefix} to path:`, path);
-
-    const { error } = await withTimeout(
-      supabase.storage.from('project-images').upload(path, file, { cacheControl: '3600', upsert: false })
-    );
+    const path = `${pathPrefix}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    
+    // Rely exclusively on native Supabase SDK for network timeout handling.
+    const { error } = await supabase.storage.from('project-images').upload(path, file, { cacheControl: '3600', upsert: false });
+    
     if (error) {
       console.error(`[ProjectForm] Upload error (${pathPrefix}):`, error);
-      // If auth error, try refreshing session once and retry
-      if (error.message?.includes('not authorized') || error.message?.includes('JWT')) {
-        try {
-          const { data: { session: refreshed } } = await withTimeout(supabase.auth.refreshSession(), 10000);
-          if (refreshed) {
-            const retryPath = `${uploadSlug}/${pathPrefix}-${Date.now()}-retry.${ext}`;
-            const { error: retryErr } = await withTimeout(
-              supabase.storage.from('project-images').upload(retryPath, file, { cacheControl: '3600', upsert: false })
-            );
-            if (!retryErr) {
-              const { data: urlData } = supabase.storage.from('project-images').getPublicUrl(retryPath);
-              return urlData.publicUrl;
-            }
-          }
-        } catch (refreshErr) {
-          console.error('[ProjectForm] Session refresh failed:', refreshErr);
-        }
-      }
       toast.error(`Upload failed: ${error.message}`);
       return null;
     }
+    
     const { data: urlData } = supabase.storage.from('project-images').getPublicUrl(path);
     console.log(`[ProjectForm] Upload success (${pathPrefix})`);
     return urlData.publicUrl;

@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { memo, useState, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -90,9 +90,7 @@ const ImageUploader = ({ projectSlug, existingImages, onImagesChange }: ImageUpl
 
       try {
         console.log('[ImageUploader] Uploading to path:', path);
-        const { error } = await withTimeout(
-          supabase.storage.from('project-images').upload(path, file, { cacheControl: '3600', upsert: false })
-        );
+        const { error } = await supabase.storage.from('project-images').upload(path, file, { cacheControl: '3600', upsert: false });
 
         if (error) {
           console.error(`[ImageUploader] Upload error for ${file.name}:`, error);
@@ -281,4 +279,4 @@ const ImageUploader = ({ projectSlug, existingImages, onImagesChange }: ImageUpl
   );
 };
 
-export default ImageUploader;
+export default memo(ImageUploader, (prev, next) => prev.projectSlug === next.projectSlug && JSON.stringify(prev.existingImages) === JSON.stringify(next.existingImages));
