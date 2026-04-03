@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 import aerialHero from '@/assets/aerial-hero.jpg';
 import ctaBg from '@/assets/cta-1.jpg';
+import projectPlaceholder from '@/assets/project-placeholder.jpg';
 
 interface PortfolioProject {
   id: string;
@@ -57,9 +58,11 @@ const Projects = () => {
   };
 
   const getCoverImage = (project: any) => {
-    if (project.cover_image) return project.cover_image;
-    if (Array.isArray(project.images) && project.images.length > 0) return project.images[0].url;
-    return '/placeholder.svg';
+    let url = project.cover_image;
+    if (!url && Array.isArray(project.images) && project.images.length > 0) {
+      url = project.images[0]?.url;
+    }
+    return url || projectPlaceholder;
   };
 
   const getImageCount = (project: any) => {
@@ -170,7 +173,7 @@ const Projects = () => {
                         <Card className="border-0 shadow-lg overflow-hidden transition-all duration-500 hover:shadow-2xl hover:-translate-y-1">
                           <CardContent className="p-0">
                             <div className="relative aspect-[16/10] overflow-hidden">
-                              <img src={getCoverImage(project)} alt={project.title} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" />
+                              <img src={getCoverImage(project)} alt={project.title} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
                               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent hidden md:block" />
                               <Badge className="absolute top-4 left-4 bg-primary text-white">Featured</Badge>
                               {getImageCount(project) > 1 && (
@@ -228,7 +231,7 @@ const Projects = () => {
                         <Card className="border-0 shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1 h-full">
                           <CardContent className="p-0 flex flex-col h-full">
                             <div className="relative aspect-[4/3] overflow-hidden">
-                              <img src={getCoverImage(project)} alt={project.title} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" />
+                              <img src={getCoverImage(project)} alt={project.title} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
                               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                               {getImageCount(project) > 1 && (
                                 <div className="absolute top-3 right-3 flex items-center gap-1 bg-black/50 backdrop-blur-sm text-white text-xs px-2 py-1 rounded-full">

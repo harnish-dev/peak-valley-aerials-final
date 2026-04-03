@@ -2,6 +2,7 @@ import { Play } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useState } from 'react';
 import { isSafeEmbedUrl } from '@/lib/embedValidation';
+import pvaAerial1 from '@/assets/pva-aerial-1.jpg';
 
 interface VideoShowreelProps {
   youtubeId?: string;
@@ -53,7 +54,10 @@ const VideoShowreel = ({
               <>
                 {/* Thumbnail placeholder - using gradient until real thumbnail */}
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-primary/10 to-muted flex items-center justify-center">
-                  <div className="absolute inset-0 bg-[url('/lovable-uploads/pva-aerial-1.jpg')] bg-cover bg-center opacity-30" />
+                  <div 
+                    className="absolute inset-0 bg-cover bg-center opacity-30" 
+                    style={{ backgroundImage: `url(${pvaAerial1})` }}
+                  />
                 </div>
                 
                 {/* Play button overlay */}

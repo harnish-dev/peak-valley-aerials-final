@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import Layout from '@/components/Layout';
 import { supabase } from '@/integrations/supabase/client';
+import projectPlaceholder from '@/assets/project-placeholder.jpg';
 
 interface BlogPostData {
   id: string;
@@ -202,7 +203,7 @@ const BlogPost = () => {
 
           {post.cover_image && (
             <div className="aspect-[16/9] rounded-xl overflow-hidden mb-10 shadow-lg">
-              <img src={post.cover_image} alt={post.title} className="w-full h-full object-cover" />
+              <img src={post.cover_image} alt={post.title} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
             </div>
           )}
 
@@ -226,7 +227,7 @@ const BlogPost = () => {
             <div className="mt-10 pt-8 border-t border-border">
               <div className="flex items-start gap-4">
                 {post.author_avatar ? (
-                  <img src={post.author_avatar} alt={post.author_name} className="w-16 h-16 rounded-full object-cover flex-shrink-0" />
+                  <img src={post.author_avatar} alt={post.author_name} className="w-16 h-16 rounded-full object-cover flex-shrink-0" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
                 ) : (
                   <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                     <User className="w-8 h-8 text-primary" />
@@ -253,7 +254,7 @@ const BlogPost = () => {
                       <CardContent className="p-0">
                         {related.cover_image && (
                           <div className="aspect-[16/10] overflow-hidden">
-                            <img src={related.cover_image} alt={related.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                            <img src={related.cover_image} alt={related.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
                           </div>
                         )}
                         <div className="p-5">

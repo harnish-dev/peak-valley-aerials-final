@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/integrations/supabase/client';
+import projectPlaceholder from '@/assets/project-placeholder.jpg';
 
 interface PortfolioProject {
   id: string;
@@ -39,11 +40,11 @@ const ProjectGallery = () => {
   }, []);
 
   const getCoverImage = (project: any) => {
-    if (project.cover_image) return project.cover_image;
-    if (Array.isArray(project.images) && project.images.length > 0) {
-      return project.images[0]?.url || '/placeholder.svg';
+    let url = project.cover_image;
+    if (!url && Array.isArray(project.images) && project.images.length > 0) {
+      url = project.images[0]?.url;
     }
-    return '/placeholder.svg';
+    return url || projectPlaceholder;
   };
 
   if (loading) {
@@ -79,6 +80,7 @@ const ProjectGallery = () => {
                   alt={`${project.title} - Peak Valley Aerials Project`}
                   loading="lazy"
                   decoding="async"
+                  onError={(e) => { e.currentTarget.src = projectPlaceholder; }}
                   className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                 />
                 {project.category && (

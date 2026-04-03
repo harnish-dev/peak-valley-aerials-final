@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import Layout from '@/components/Layout';
 import { supabase } from '@/integrations/supabase/client';
+import projectPlaceholder from '@/assets/project-placeholder.jpg';
 
 interface BlogPost {
   id: string;
@@ -106,7 +107,7 @@ const Blog = () => {
                     <CardContent className="p-0">
                       {getCoverImage(post) && (
                         <div className="aspect-[16/10] overflow-hidden">
-                          <img src={getCoverImage(post)} alt={post.title} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" />
+                          <img src={getCoverImage(post)} alt={post.title} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
                         </div>
                       )}
                       <div className="p-6">

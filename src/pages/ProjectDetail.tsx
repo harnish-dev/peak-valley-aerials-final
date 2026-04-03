@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import Layout from '@/components/Layout';
 import TestimonialSection from '@/components/TestimonialSection';
 import { supabase } from '@/integrations/supabase/client';
+import projectPlaceholder from '@/assets/project-placeholder.jpg';
 
 interface PortfolioProject {
   id: string;
@@ -100,7 +101,7 @@ const ProjectDetail = () => {
   const getCoverForRelated = (p: PortfolioProject) => {
     if (p.cover_image) return p.cover_image;
     if (Array.isArray(p.images) && p.images.length > 0) return p.images[0].url;
-    return '/placeholder.svg';
+    return projectPlaceholder;
   };
 
   const navigateImage = (direction: 'prev' | 'next') => {
@@ -112,13 +113,13 @@ const ProjectDetail = () => {
     }
   };
 
-  const coverUrl = allImages[0] || '/placeholder.svg';
+  const coverUrl = allImages[0] || projectPlaceholder;
 
   return (
     <Layout>
       {/* Hero */}
       <section className="relative h-[55vh] min-h-[450px] overflow-hidden">
-        <img src={coverUrl} alt={project.title} className="w-full h-full object-cover" loading="eager" fetchPriority="high" />
+        <img src={coverUrl} alt={project.title} className="w-full h-full object-cover" loading="eager" fetchPriority="high" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/10" />
         <div className="absolute bottom-0 left-0 right-0 p-8 md:p-12">
           <div className="container mx-auto max-w-6xl">
@@ -171,7 +172,7 @@ const ProjectDetail = () => {
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                     {allImages.map((url, i) => (
                       <div key={i} className="aspect-[4/3] overflow-hidden rounded-lg cursor-pointer group relative" onClick={() => setSelectedImageIndex(i)}>
-                        <img src={url} alt={`${project.title} - Image ${i + 1}`} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" />
+                        <img src={url} alt={`${project.title} - Image ${i + 1}`} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                           <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 rounded-full p-2">
                             <Images className="w-5 h-5 text-foreground" />
@@ -229,7 +230,7 @@ const ProjectDetail = () => {
           <button onClick={() => navigateImage('prev')} className="absolute left-4 text-white/80 hover:text-white bg-white/10 rounded-full p-3 z-10"><ChevronLeft className="w-6 h-6" /></button>
           <button onClick={() => navigateImage('next')} className="absolute right-4 text-white/80 hover:text-white bg-white/10 rounded-full p-3 z-10"><ChevronRight className="w-6 h-6" /></button>
           <div className="max-w-[90vw] max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
-            <img src={allImages[selectedImageIndex]} alt={`${project.title} - Image ${selectedImageIndex + 1}`} className="max-w-full max-h-[85vh] object-contain rounded-lg" />
+            <img src={allImages[selectedImageIndex]} alt={`${project.title} - Image ${selectedImageIndex + 1}`} className="max-w-full max-h-[85vh] object-contain rounded-lg" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
           </div>
           <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/70 text-sm">{selectedImageIndex + 1} / {allImages.length}</div>
         </div>
@@ -245,7 +246,7 @@ const ProjectDetail = () => {
                 <Link key={rp.id} to={`/projects/${rp.slug}`} className="group">
                   <div className="overflow-hidden rounded-xl shadow-md hover:shadow-xl transition-all hover:-translate-y-1">
                     <div className="aspect-[4/3] overflow-hidden">
-                      <img src={getCoverForRelated(rp)} alt={rp.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" loading="lazy" />
+                      <img src={getCoverForRelated(rp)} alt={rp.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" loading="lazy" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
                     </div>
                     <div className="p-4 bg-background">
                       <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors">{rp.title}</h3>

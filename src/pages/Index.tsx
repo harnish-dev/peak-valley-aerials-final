@@ -46,6 +46,7 @@ import gisDrivetimeMap from '@/assets/gis-drivetime-map.jpg';
 import craneCloseup from '@/assets/crane-closeup.jpg';
 import orthomosaicOverlay from '@/assets/orthomosaic-overlay.png';
 import faqVertical from '@/assets/faq-vertical.jpg';
+import projectPlaceholder from '@/assets/project-placeholder.jpg';
 
 const Index = () => {
   const [heroLoaded, setHeroLoaded] = useState(false);
@@ -368,7 +369,7 @@ const Index = () => {
                   <Card className="overflow-hidden group hover:shadow-xl transition-all duration-300 border-0 shadow-lg h-full">
                     {blog.cover_image && (
                       <div className="relative aspect-[16/10] overflow-hidden">
-                        <img src={blog.cover_image} alt={blog.title} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                        <img src={blog.cover_image} alt={blog.title} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onError={(e) => { e.currentTarget.src = projectPlaceholder; }} />
                         {blog.category && (
                           <div className="absolute top-4 left-4">
                             <Badge variant="outline" className="bg-background/90 backdrop-blur-sm">{blog.category}</Badge>
