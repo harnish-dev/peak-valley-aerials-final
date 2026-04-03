@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Edit, Trash2, Plus, ArrowLeft, Upload, X } from 'lucide-react';
+import { Edit, Trash2, Plus, ArrowLeft, Upload, X, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -77,6 +77,8 @@ const PortfolioManager = () => {
   const [deleting, setDeleting] = useState<PortfolioProject | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [uploadingCover, setUploadingCover] = useState(false);
 
   const fetchItems = useCallback(async () => {
     try {
