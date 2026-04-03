@@ -290,8 +290,18 @@ export const useProjectStorage = ({ enabled = true }: { enabled?: boolean } = {}
   ): Promise<ProjectConfig | null> => {
     try {
       // Build config from updates
-      const existingProject = projects.find(p => p.id === id);
-      if (!existingProject) return null;
+      let existingProject = projects.find(p => p.id === id);
+      
+      // If not in local state (e.g. after a recent create), fetch from DB to prevent race condition
+      if (!existingProject) {
+        console.warn('[useProjectStorage] Project not in local state. Fetching from DB for update:', id);
+        const { data: oldRow, error: fetchErr } = await withDbTimeout(
+          supabase.from('client_projects').select('*').eq('id', id).single(),
+          'Fetch existing project'
+        );
+        if (fetchErr || !oldRow) throw new Error(`Project ${id} not found in DB`);
+        existingProject = rowToConfig(oldRow);
+      }
 
       const merged = { ...existingProject, ...updates };
       const { driveLinks, summary, heroImages, youtubeVideoId, vimeoId, videos, orthomosaic, beforeAfter, beforeAfterItems, virtualTourUrl, gallery, uploadedImages, notes, contact } = merged;

@@ -319,7 +319,14 @@ const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => {
   // Upload helper for hero / before-after images — with retry on auth failure
   const uploadImage = async (file: File, pathPrefix: string): Promise<string | null> => {
     // Verify session, refreshing if needed
-    const { data: { session } } = await supabase.auth.getSession();
+    let session;
+    try {
+      const { data } = await withTimeout(supabase.auth.getSession(), 10000);
+      session = data.session;
+    } catch {
+      toast.error('Session check timed out. Please try again.');
+      return null;
+    }
     if (!session) {
       toast.error('Not authenticated. Please sign in again.');
       return null;
@@ -337,16 +344,20 @@ const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => {
       console.error(`[ProjectForm] Upload error (${pathPrefix}):`, error);
       // If auth error, try refreshing session once and retry
       if (error.message?.includes('not authorized') || error.message?.includes('JWT')) {
-        const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-        if (refreshed) {
-          const retryPath = `${uploadSlug}/${pathPrefix}-${Date.now()}-retry.${ext}`;
-          const { error: retryErr } = await withTimeout(
-            supabase.storage.from('project-images').upload(retryPath, file, { cacheControl: '3600', upsert: false })
-          );
-          if (!retryErr) {
-            const { data: urlData } = supabase.storage.from('project-images').getPublicUrl(retryPath);
-            return urlData.publicUrl;
+        try {
+          const { data: { session: refreshed } } = await withTimeout(supabase.auth.refreshSession(), 10000);
+          if (refreshed) {
+            const retryPath = `${uploadSlug}/${pathPrefix}-${Date.now()}-retry.${ext}`;
+            const { error: retryErr } = await withTimeout(
+              supabase.storage.from('project-images').upload(retryPath, file, { cacheControl: '3600', upsert: false })
+            );
+            if (!retryErr) {
+              const { data: urlData } = supabase.storage.from('project-images').getPublicUrl(retryPath);
+              return urlData.publicUrl;
+            }
           }
+        } catch (refreshErr) {
+          console.error('[ProjectForm] Session refresh failed:', refreshErr);
         }
       }
       toast.error(`Upload failed: ${error.message}`);
@@ -408,13 +419,27 @@ const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => {
 
     try {
       // Refresh session before save — long uploads can expire the JWT
-      const { data: { session } } = await supabase.auth.getSession();
+      let session;
+      try {
+        const { data } = await withTimeout(supabase.auth.getSession(), 10000);
+        session = data.session;
+      } catch {
+        toast.error('Session check timed out. Please check your connection and retry.');
+        setSaving(false);
+        return;
+      }
+      
       if (!session) {
         toast.error('Session expired. Please sign in again and retry.');
         setSaving(false);
         return;
       }
-      await supabase.auth.refreshSession();
+      
+      try {
+        await withTimeout(supabase.auth.refreshSession(), 10000);
+      } catch (err) {
+        console.warn('[ProjectForm] Optional session refresh failed or timed out:', err);
+      }
       // Validate incomplete before/after pairs before save
       const incompletePairs = beforeAfterItems.filter(i => (i.beforeImage && !i.afterImage) || (!i.beforeImage && i.afterImage));
       if (incompletePairs.length > 0) {

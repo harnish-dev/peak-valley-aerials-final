@@ -73,9 +73,19 @@ const ImageUploader = ({ projectSlug, existingImages, onImagesChange }: ImageUpl
     }
 
     // Verify auth before uploading
-    const { data: { session } } = await supabase.auth.getSession();
+    let session;
+    try {
+      const { data } = await withTimeout(supabase.auth.getSession(), 10000);
+      session = data.session;
+    } catch {
+      toast.error('Session check timed out. Please refresh the page.');
+      setUploading(false);
+      return;
+    }
+    
     if (!session) {
       toast.error('You must be logged in to upload images. Please refresh and sign in again.');
+      setUploading(false);
       return;
     }
     console.log('[ImageUploader] Auth verified, email:', session.user?.email);
@@ -106,20 +116,23 @@ const ImageUploader = ({ projectSlug, existingImages, onImagesChange }: ImageUpl
         // Retry once on auth errors (stale token after tab switch)
         if (uploadError && (uploadError.message?.includes('not authorized') || uploadError.message?.includes('JWT'))) {
           console.log('[ImageUploader] Auth error, refreshing session and retrying...');
-          const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-          if (refreshed) {
-            const retryPath = `${projectSlug}/${Date.now()}-${Math.random().toString(36).slice(2)}-retry.${ext}`;
-            const { error: retryErr } = await withTimeout(
-              supabase.storage.from('project-images').upload(retryPath, file, { cacheControl: '3600', upsert: false })
-            );
-            if (!retryErr) {
-              uploadError = null;
-              // Use retry path for public URL
-              const { data: retryUrlData } = supabase.storage.from('project-images').getPublicUrl(retryPath);
-              uploaded.push({ url: retryUrlData.publicUrl, name: file.name, size: file.size, category });
-              setUploadProgress(Math.round(((i + 1) / files.length) * 100));
-              continue;
+          try {
+            const { data: { session: refreshed } } = await withTimeout(supabase.auth.refreshSession(), 10000);
+            if (refreshed) {
+              const retryPath = `${projectSlug}/${Date.now()}-${Math.random().toString(36).slice(2)}-retry.${ext}`;
+              const { error: retryErr } = await withTimeout(
+                supabase.storage.from('project-images').upload(retryPath, file, { cacheControl: '3600', upsert: false })
+              );
+              if (!retryErr) {
+                uploadError = null;
+                const { data: retryUrlData } = supabase.storage.from('project-images').getPublicUrl(retryPath);
+                uploaded.push({ url: retryUrlData.publicUrl, name: file.name, size: file.size, category });
+                setUploadProgress(Math.round(((i + 1) / files.length) * 100));
+                continue;
+              }
             }
+          } catch (refreshErr) {
+            console.error('[ImageUploader] Session refresh failed:', refreshErr);
           }
         }
 
@@ -175,7 +188,6 @@ const ImageUploader = ({ projectSlug, existingImages, onImagesChange }: ImageUpl
     const files = Array.from(e.target.files || []);
     console.log('[ImageUploader] handleFileSelect, files:', files.length);
     if (files.length > 0) uploadFiles(files);
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const removeImage = async (index: number) => {
@@ -207,6 +219,7 @@ const ImageUploader = ({ projectSlug, existingImages, onImagesChange }: ImageUpl
         accept="image/*"
         className="hidden"
         onChange={handleFileSelect}
+        onClick={(e) => { e.currentTarget.value = ''; }} // Clear value on click so same files can be selected again without aborting stream
       />
 
       {/* Usage bar */}
