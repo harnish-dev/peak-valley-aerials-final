@@ -44,9 +44,16 @@ const ClientPortalLogin = () => {
 
       setUserEmail(session.user.email || null);
 
-      const { data, error } = await supabase.functions.invoke('get-user-projects', {
+      // Client-side timeout to prevent infinite hang on edge function cold starts
+      const EDGE_FN_TIMEOUT = 15000;
+      const invokePromise = supabase.functions.invoke('get-user-projects', {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
+      const timeoutPromise = new Promise<{ data: null; error: Error }>((resolve) =>
+        setTimeout(() => resolve({ data: null, error: new Error('Request timed out') }), EDGE_FN_TIMEOUT)
+      );
+
+      const { data, error } = await Promise.race([invokePromise, timeoutPromise]);
 
       if (error) {
         console.error('Failed to fetch projects:', error);
@@ -280,7 +287,7 @@ const ClientPortalLogin = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Button onClick={() => window.location.reload()} className="w-full">
+            <Button onClick={fetchProjects} className="w-full">
               Try Again
             </Button>
             <Button variant="ghost" className="w-full" asChild>

@@ -96,7 +96,19 @@ if (typeof window !== 'undefined') {
   }, { passive: true });
 }
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 2 * 60 * 1000, // 2 minutes
+      gcTime: 5 * 60 * 1000, // 5 minutes (formerly cacheTime)
+      refetchOnWindowFocus: false, // avoid refetch storms on tab switch
+    },
+    mutations: {
+      retry: 0,
+    },
+  },
+});
 
 const AdminAuthLayout = () => (
   <AdminAuthProvider>

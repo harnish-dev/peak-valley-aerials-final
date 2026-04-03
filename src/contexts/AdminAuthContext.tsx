@@ -210,6 +210,12 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
 
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
         if (session?.user) {
+          // Skip redundant checkAdmin on TOKEN_REFRESHED if already authorized
+          if (event === 'TOKEN_REFRESHED' && isAuthorizedRef.current) {
+            setIsLoading(false);
+            setIsInitialized(true);
+            return;
+          }
           setIsLoading(true);
           setError(null); // Clear any previous error before checking
           await checkAdmin();
@@ -219,6 +225,15 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
             setIsInitialized(true);
           }
         } else if (event === 'INITIAL_SESSION') {
+          // Check if this is an OAuth redirect — hash contains access_token
+          // In that case, Supabase hasn't exchanged the token yet, so session is null.
+          // Wait for the SIGNED_IN event instead of showing the login form.
+          const isOAuthCallback = window.location.hash.includes('access_token');
+          if (isOAuthCallback) {
+            console.log('[AdminAuth] OAuth callback detected, waiting for SIGNED_IN...');
+            setIsLoading(true);
+            return; // Don't set initialized yet — SIGNED_IN will fire shortly
+          }
           // No session on initial load — just show sign-in form, no error
           setIsAuthorized(false);
           setAdminEmail(null);

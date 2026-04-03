@@ -42,13 +42,17 @@ const AdminDashboard = () => {
   const { isAuthorized } = useAdminAuthContext();
   const { projects, error: projectsError, createProject, updateProject, deleteProject, refetch } = useProjectStorage({ enabled: isAuthorized });
 
-  const saved = readDashboardState();
-  const restoredProject = saved?.editingProjectId
-    ? projects.find((p) => p.id === saved.editingProjectId) ?? null
-    : null;
-
-  const [editingProject, setEditingProject] = useState<ProjectConfig | null>(restoredProject);
-  const [isCreating, setIsCreating] = useState(saved?.isCreating ?? false);
+  const [editingProject, setEditingProject] = useState<ProjectConfig | null>(() => {
+    const saved = readDashboardState();
+    if (saved?.editingProjectId) {
+      return projects.find((p) => p.id === saved.editingProjectId) ?? null;
+    }
+    return null;
+  });
+  const [isCreating, setIsCreating] = useState(() => {
+    const saved = readDashboardState();
+    return saved?.isCreating ?? false;
+  });
   const [deletingProject, setDeletingProject] = useState<ProjectConfig | null>(null);
 
   useEffect(() => {

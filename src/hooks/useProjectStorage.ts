@@ -190,13 +190,23 @@ export const useProjectStorage = ({ enabled = true }: { enabled?: boolean } = {}
 
     fetchProjects();
 
+    // Debounce auth-triggered fetches: SIGNED_IN and TOKEN_REFRESHED often
+    // fire back-to-back, causing duplicate concurrent queries.
+    let authFetchTimer: ReturnType<typeof setTimeout> | null = null;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-        fetchProjects();
+        if (authFetchTimer) clearTimeout(authFetchTimer);
+        authFetchTimer = setTimeout(() => {
+          fetchProjects();
+          authFetchTimer = null;
+        }, 500);
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      if (authFetchTimer) clearTimeout(authFetchTimer);
+    };
   }, [fetchProjects, enabled]);
 
   const createProject = useCallback(async (
@@ -255,7 +265,7 @@ export const useProjectStorage = ({ enabled = true }: { enabled?: boolean } = {}
             client_email: email.toLowerCase().trim(),
           }));
           await withDbTimeout(
-            supabase.from('notifications' as any).insert(notifRows),
+            supabase.from('notifications').insert(notifRows),
             'Insert notifications'
           );
         } catch (notifErr) {

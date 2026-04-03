@@ -118,12 +118,52 @@ const ClientPortal = () => {
 
         setUserEmail(session.user.email || null);
 
-        const { data, error } = await supabase.functions.invoke('check-portal-access', {
+        // Invoke edge function with a client-side timeout to prevent infinite hang
+        // on cold starts or network issues
+        const EDGE_FN_TIMEOUT = 15000; // 15s — generous for cold starts
+        const invokePromise = supabase.functions.invoke('check-portal-access', {
           body: { slug },
           headers: { Authorization: `Bearer ${session.access_token}` },
         });
+        const timeoutPromise = new Promise<{ data: null; error: Error }>((resolve) =>
+          setTimeout(() => resolve({ data: null, error: new Error('Request timed out') }), EDGE_FN_TIMEOUT)
+        );
 
-        if (error || !data?.project) {
+        const { data, error } = await Promise.race([invokePromise, timeoutPromise]);
+
+        if (error) {
+          // Differentiate server/network errors from actual access denial
+          const errorMsg = error.message || '';
+          const isServerError =
+            errorMsg.includes('timed out') ||
+            errorMsg.includes('FunctionsHttpError') ||
+            errorMsg.includes('FunctionsRelayError') ||
+            errorMsg.includes('FunctionsFetchError') ||
+            errorMsg.includes('Failed to fetch') ||
+            errorMsg.includes('NetworkError') ||
+            errorMsg.includes('500') ||
+            errorMsg.includes('502') ||
+            errorMsg.includes('503') ||
+            errorMsg.includes('504');
+
+          if (isServerError) {
+            console.warn('[ClientPortal] Server error, showing retry:', errorMsg);
+            // Fall back to cache if available
+            const cached = readPortalCache(slug);
+            if (cached) {
+              setProjectData(cached);
+              setState('authorized');
+              return;
+            }
+            setState('error');
+            return;
+          }
+          // Actual access denial from the edge function
+          setState('denied');
+          return;
+        }
+
+        if (!data?.project) {
           setState('denied');
           return;
         }
@@ -278,13 +318,14 @@ const ClientPortal = () => {
     );
   }
 
-  // Loading state
+  // Loading state — with safety timeout to prevent infinite spinner
   if (state === 'loading' || state === 'checking') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
           <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-4" />
           <p className="text-muted-foreground">Verifying access...</p>
+          <p className="text-xs text-muted-foreground mt-2">This may take a moment on the first visit.</p>
         </div>
       </div>
     );
@@ -412,23 +453,26 @@ const ClientPortal = () => {
     );
   }
 
-  // Error (fail closed)
+  // Error — show retry (this is a server/network error, NOT an access denial)
   if (state === 'error') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted/30 p-4">
         <Card className="w-full max-w-md shadow-lg">
           <CardHeader className="text-center pb-2">
             <div className="flex justify-center mb-4">
-              <ShieldX className="h-16 w-16 text-destructive" />
+              <ShieldX className="h-16 w-16 text-yellow-500" />
             </div>
-            <CardTitle className="text-xl">Access Unavailable</CardTitle>
+            <CardTitle className="text-xl">Connection Issue</CardTitle>
             <CardDescription className="text-base mt-2">
-              An error occurred while verifying access. Please try again later.
+              We couldn't verify your access right now. This is usually a temporary issue.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <Button onClick={() => window.location.reload()} variant="outline" className="w-full">
+          <CardContent className="space-y-3">
+            <Button onClick={() => { setState('checking'); checkAccessAndFetch(true); }} className="w-full">
               Try Again
+            </Button>
+            <Button onClick={() => window.location.reload()} variant="outline" className="w-full">
+              Reload Page
             </Button>
           </CardContent>
         </Card>
